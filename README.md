@@ -179,6 +179,49 @@ Base URL (proxied in dev): `/api`
 - Guest account cleanup is never automatic. Run the cleanup command only after reviewing the retention setting and with `ALLOW_GUEST_CLEANUP=true` explicitly set.
 - Run `npm --prefix server run prisma:deploy` during release.
 
+## Vercel Deployment (Single Project)
+
+The repository can be deployed as one Vercel project: Vite serves the React frontend from `dist/`, while the existing Express application is exposed through a Vercel Node.js Function at `/api/*`.
+
+### Vercel project settings
+
+- Framework Preset: **Vite**
+- Root Directory: repository root (leave blank)
+- Build Command: `npm run build:vercel`
+- Output Directory: `dist`
+- Install Command: leave the Vercel default (`npm install`)
+- Node.js runtime: 20.x or newer (20.19+ recommended)
+
+The build script installs the server's locked dependencies, generates Prisma Client, then builds the frontend. The API function imports the existing `server/src/app.js`; it does not start a long-running listener.
+
+### Environment variables
+
+Set these in Vercel Project Settings → Environment Variables for Production (and Preview separately if needed):
+
+- `NODE_ENV=production`
+- `DATABASE_URL`: Neon pooled PostgreSQL connection string for runtime queries (keep credentials private).
+- `JWT_SECRET`: at least 32 bytes of high-entropy random data.
+- `CLIENT_ORIGIN`: exact deployed site origin, e.g. `https://your-project.vercel.app`. Add a comma-separated custom domain origin if you use one.
+- `LANGUAGETOOL_ENABLED=true` (optional; defaults to enabled).
+- `LANGUAGETOOL_BASE_URL=https://api.languagetool.org/v2` (optional).
+- `ANALYSIS_TIMEOUT_MS=15000` (optional).
+
+The frontend uses relative `/api` requests, so do not set `VITE_API_BASE_URL` for this same-origin deployment.
+
+### Database migration safety
+
+Prisma Client generation is part of the Vercel build. Production schema migration is deliberately **not** run automatically during deployment. After reviewing the pending migration files and confirming the intended Neon production branch, run the existing `prisma:deploy` command as a separately approved release operation with the production `DATABASE_URL`:
+
+```bash
+npm --prefix server run prisma:deploy
+```
+
+Do not use `prisma migrate dev` against production. Take a Neon backup/branch snapshot before applying schema changes.
+
+### Serverless limitations
+
+Vercel Functions are stateless and may scale to multiple instances. The Prisma client is module-scoped and reused within a warm instance, but it is not a persistent server process. Use Neon pooled connections to reduce connection pressure. Do not rely on local filesystem writes or in-memory state persisting between requests. The existing local draft backup remains browser-side.
+
 ## Troubleshooting
 
 - **Database unavailable banner in UI:** Verify PostgreSQL 18 is running, the `writing_checker` database exists, and `server/.env` has the correct `DATABASE_URL`, then run `npm --prefix server run prisma:migrate`.

@@ -9,6 +9,9 @@ import { createApiRouter } from './routes/apiRoutes.js'
 export function createApp() {
   const app = express()
 
+  // Vercel terminates TLS and forwards client IP information through its proxy.
+  if (process.env.VERCEL === '1') app.set('trust proxy', 1)
+
   app.use(helmet())
   app.use(
     cors({
