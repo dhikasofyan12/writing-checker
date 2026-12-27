@@ -8,6 +8,7 @@
     "dev": "vite",
     "dev:server": "npm --prefix server run dev",
     "build": "vite build",
+    "build:vercel": "npm --prefix server ci && npm --prefix server run prisma:generate && npm run build",
     "preview": "vite preview",
     "lint": "node scripts/check-lint.mjs",
     "test": "npm --prefix server test"
