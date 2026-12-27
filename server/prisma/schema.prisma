@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  email        String        @unique
+  name         String        @default("")
+  passwordHash String?
+  isGuest      Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  documents    Document[]
+  checkResults CheckResult[]
+  settings     UserSettings?
+}
+
+model Document {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  content      String
+  language     String        @default("id-ID")
+  tone         String        @default("neutral")
+  wordCount    Int           @default(0)
+  charCount    Int           @default(0)
+  latestScore  Int?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  checkResults CheckResult[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+}
+
+model CheckResult {
+  id             String       @id @default(uuid()) @db.Uuid
+  documentId     String?      @db.Uuid
+  document       Document?    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score          Int
+  tone           String       @default("neutral")
+  toneSummary    String       @default("")
+  language       String       @default("id-ID")
+  checkedText    String
+  correctedText  String
+  requestedModel String
+  actualModel    String?
+  wordCount      Int          @default(0)
+  issueCount     Int          @default(0)
+  createdAt      DateTime     @default(now())
+  suggestions    Suggestion[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([documentId, createdAt(sort: Desc)])
+}
+
+model Suggestion {
+  id              String      @id @default(uuid()) @db.Uuid
+  checkResultId   String      @db.Uuid
+  checkResult     CheckResult @relation(fields: [checkResultId], references: [id], onDelete: Cascade)
+  type            String
+  originalText    String
+  replacementText String
+  explanation     String
+  startOffset     Int?
+  endOffset       Int?
+  status          String      @default("open")
+  createdAt       DateTime    @default(now())
+
+  @@index([checkResultId])
+}
+
+model UserSettings {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @unique @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  uiLanguage     String   @default("id")
+  checkLanguage  String   @default("id-ID")
+  writingTone    String   @default("neutral")
+  theme          String   @default("light")
+  editorFontSize Int      @default(17)
+  preferredModel String   @default("local-rules-v1")
+  strictMode     Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+}
